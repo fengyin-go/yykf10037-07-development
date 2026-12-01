@@ -50,6 +50,7 @@ npm run dev
 
 | 模块 | 目录 | 业务对象 | 主要字段 |
 | --- | --- | --- | --- |
+| 家庭入住 | `/family_checkin` | 入住候选单 | 候选单号、户主、家庭人数、场所分配、已核销人数 |
 | 灾害事件 | `disaster_event` | 灾害 | 灾害名称、灾害类型、发生地点 |
 | 队伍调度 | `team_deploy` | 调度单 | 队伍名称、出动人数、装备清单 |
 | 物资调配 | `material_alloc` | 调配单 | 物资名称、调配数量、来源站点 |
@@ -78,3 +79,21 @@ npm run dev
   `frontend/src/domain/<模块>.ts`，用于承载业务逻辑。
 - 列表接口统一返回 `{ items, total, page, size }`，动作接口统一返回 `{ ok, message }`。
 - 状态流转只允许在 `app/services` 里改，路由层不做业务判断。
+
+## 家庭入住
+
+看板入口 `/family_checkin`，把避难场所的床位余量、候补家庭、入住候选单、
+已到场入住和临时接待放在同一页。
+
+- `GET  /api/family-checkin/board`：候选场所与可办理名额、候选单、候补家庭和统计。
+- `POST /api/family-checkin/families`：登记候补家庭。
+- `POST /api/family-checkin/families/{id}/consent`：登记家庭分住同意。
+- `POST /api/family-checkin/candidates`：按家庭人数预留床位，整户凑齐才发放候选单。
+- `POST /api/family-checkin/candidates/{id}/checkin`：按候选单核销到场人数，可分段继续。
+- `POST /api/family-checkin/candidates/{id}/cancel`：取消剩余预留，已入住部分不退床。
+- `POST /api/family-checkin/receptions`：临时等候接待，不占住宿床位。
+- `POST /api/family-checkin/receptions/{id}/issue`：凭接待单发放毯子和热食。
+
+业务约束：整户可用床位达到家庭人数才发候选单；分住先登记同意；扣床与建单在同一把锁内，
+同一张床只会被一次申请占用，`request_id` 重放不重复扣床；已关闭或未启用的场所可办理名额为 0；
+核销是增量登记，中断后按原候选单继续，不会抹掉已办部分；候补家庭不计入已安置人数。
